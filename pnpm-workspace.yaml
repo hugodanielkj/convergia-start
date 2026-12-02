@@ -9,5 +9,7 @@ allowBuilds:
   '@prisma/engines': true
   prisma: true
 # O Prisma 7 fixa effect 3.20.0, com alerta de ReDoS (GHSA-7589-6fvf-x4pw). Tirar quando o Prisma atualizar.
+# cross-spawn < 7.1.0 tem alerta crítico (GHSA-ghv9-86vm-4v8m) e vem pelo Prisma. Tirar quando o Prisma atualizar.
 overrides:
   effect: 3.22.4
+  cross-spawn: ^7.1.0
