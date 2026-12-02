@@ -18,6 +18,8 @@ export interface DadosLink {
   readonly tokenHash: string;
   readonly tokenCifrado: string | null;
   readonly expiraEm: Date;
+  /** Pelo relógio da aplicação, como a validade: o pedido de novo link compara com ele (RN-11). */
+  readonly criadoEm: Date;
 }
 
 export interface LinkPreparado {
@@ -48,6 +50,7 @@ export async function prepararLink(
       tokenHash: hash,
       tokenCifrado: chaveLink ? cifrarToken(token, chaveLink) : null,
       expiraEm,
+      criadoEm: agora,
     },
   };
 }
