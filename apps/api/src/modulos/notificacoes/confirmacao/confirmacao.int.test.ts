@@ -185,7 +185,10 @@ describe('seção 12, critério 1: as quatro etapas concluídas', () => {
     });
     const depois = await confirmacoes(o.id);
     expect(depois).toHaveLength(2);
-    expect(depois[1]?.corpo).toContain('25/11/2026 às 15:00');
+    // As duas têm o mesmo criadoEm (relógio fixo): a ordem entre elas não é garantida.
+    expect(depois.map((n) => n.corpo)).toContainEqual(
+      expect.stringContaining('25/11/2026 às 15:00'),
+    );
 
     await eventos.publicar({
       tipo: 'onboarding.etapas_mudaram',
