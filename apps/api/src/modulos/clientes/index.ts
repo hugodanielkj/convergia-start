@@ -15,6 +15,8 @@ const corpoCadastro = z.object({
   responsavelId: z.string().min(1).max(64).optional(),
   // RN-09: o convite sai sozinho, a menos que a pessoa marque "Enviar convite depois".
   enviarConviteDepois: z.boolean().default(false),
+  // Etapas que ficam no onboarding; sem informar, as quatro (regras no core).
+  etapas: z.array(z.string().max(20)).max(10).optional(),
 });
 
 /** Módulo clientes (S1-3): cadastro com validação e alerta de duplicidade, e lista. */
@@ -31,6 +33,7 @@ export default function clientes(app: FastifyInstance): Promise<void> {
         email: corpo.email ?? undefined,
         confirmarDuplicidade: corpo.confirmarDuplicidade,
         responsavelId: corpo.responsavelId,
+        etapas: corpo.etapas,
       },
       app.deps.relogio.agora(),
       app.deps.chaveLink,

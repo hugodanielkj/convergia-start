@@ -120,11 +120,13 @@ export async function listarOnboardings(
       responsavel: o.responsavel.nome,
       statusGeral: o.statusGeral,
       progresso: progressoEtapas(o.etapas),
-      etapas: ETAPAS_ONBOARDING.map((tipo) => ({
-        tipo,
-        status: o.etapas.find((e) => e.tipo === tipo)?.status ?? 'pendente',
-        liberada: liberacao.get(o.id)?.find((l) => l.etapa === tipo)?.liberada ?? true,
-      })),
+      // Só as etapas que o onboarding tem (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+      etapas: ETAPAS_ONBOARDING.flatMap((tipo) => {
+        const etapa = o.etapas.find((e) => e.tipo === tipo);
+        if (!etapa) return [];
+        const liberada = liberacao.get(o.id)?.find((l) => l.etapa === tipo)?.liberada ?? true;
+        return [{ tipo, status: etapa.status, liberada }];
+      }),
       criadoEm: o.criadoEm,
       proximoCompromisso: null,
       prazoLiberacao: prazos.get(o.id)?.data ?? null,

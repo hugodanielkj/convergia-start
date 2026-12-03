@@ -11,6 +11,7 @@ import type { PrismaDaAgencia } from '../../base/escopo-agencia.js';
 import { prepararLink, type LinkEmitido } from '../link/emitir-link.js';
 import {
   dadosNovoOnboarding,
+  etapasDoNovoOnboarding,
   resolverResponsavel,
   resumirOnboarding,
   type OnboardingResumo,
@@ -21,6 +22,8 @@ export interface EntradaCadastro extends DadosCadastroCliente {
   readonly confirmarDuplicidade: boolean;
   /** Só o Admin pode escolher; sem escolha, o responsável é o Admin da agência (RN-08). */
   readonly responsavelId?: string | undefined;
+  /** Etapas que ficam no onboarding; sem informar, as quatro (RN-06). */
+  readonly etapas?: readonly string[] | undefined;
 }
 
 export interface ClienteCadastrado {
@@ -55,7 +58,7 @@ const COM_ONBOARDING = {
 
 /**
  * Cadastra um cliente (RN-04, RN-05), alertando antes se já existir o mesmo e-mail ou WhatsApp
- * na agência (RN-07). Cria junto o onboarding com as quatro etapas pendentes (RN-06), com o
+ * na agência (RN-07). Cria junto o onboarding com as etapas escolhidas pendentes (RN-06), com o
  * responsável da RN-08. O banco já vem restrito à agência (RN-75). Cliente, onboarding e
  * auditoria (RN-77) gravam na mesma transação; a auditoria não guarda dados de contato.
  */
@@ -66,6 +69,7 @@ export async function cadastrarCliente(
   agora: Date,
   chaveLink: Uint8Array | null,
 ): Promise<ResultadoCadastroCliente> {
+  const etapas = etapasDoNovoOnboarding(entrada.etapas);
   const validacao = validarCadastroCliente(entrada);
   if (!validacao.ok) return { tipo: 'invalido', erros: validacao.erros };
 
@@ -78,7 +82,7 @@ export async function cadastrarCliente(
   const responsavelId = await resolverResponsavel(prisma, usuario, entrada.responsavelId);
   const id = randomUUID();
   const link = await prepararLink(prisma, usuario.agenciaId, agora, chaveLink);
-  const onboarding = dadosNovoOnboarding(usuario.agenciaId, responsavelId, link.dados);
+  const onboarding = dadosNovoOnboarding(usuario.agenciaId, responsavelId, link.dados, etapas);
   const ator = `usuario:${usuario.id}`;
   const [criado] = await prisma.$transaction([
     prisma.cliente.create({
@@ -102,7 +106,7 @@ export async function cadastrarCliente(
         acao: 'onboarding.criado',
         entidade: 'Onboarding',
         entidadeId: onboarding.id,
-        dados: { clienteId: id, responsavelId },
+        dados: { clienteId: id, responsavelId, etapas },
       },
     }),
   ]);

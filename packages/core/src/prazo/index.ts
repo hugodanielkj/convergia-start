@@ -1,5 +1,18 @@
 import { adicionarDias, dataValida } from '../agenda/datas.js';
 import { diaUtil, type Bloqueio } from '../agenda/dias.js';
+import type { TipoEtapa } from '../onboarding/index.js';
+
+/**
+ * De onde o prazo conta (RN-43, adaptada pelo PO em 2026-12-02): da captação; sem captação, da
+ * reunião; sem as duas, do dia em que o cliente conclui a última etapa.
+ */
+export type BaseDoPrazo = 'captacao' | 'reuniao' | 'conclusao';
+
+export function baseDoPrazo(etapas: readonly TipoEtapa[]): BaseDoPrazo {
+  if (etapas.includes('captacao')) return 'captacao';
+  if (etapas.includes('reuniao')) return 'reuniao';
+  return 'conclusao';
+}
 
 /** Quantos dias de calendário o cálculo percorre antes de desistir (bloqueio sem fim, por engano). */
 const LIMITE_DE_DIAS = 3 * 366;

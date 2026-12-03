@@ -26,12 +26,21 @@ const ROTULO: Record<EtapaId, string> = {
   captacao: 'Captação',
 };
 
-const ALERTA: Record<EtapaId, string> = {
-  formulario: '',
-  acessos: 'Envie o formulário para liberar esta etapa.',
-  reuniao: 'Avise em todas as redes que adicionou a agência para liberar esta etapa.',
-  captacao: 'Agende a reunião para liberar esta etapa.',
+/**
+ * O que a etapa anterior pede para liberar a seguinte (RN-79). Vai pela anterior, não pela
+ * bloqueada: a agência pode ter tirado etapas no cadastro (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+ */
+const LIBERA_A_SEGUINTE: Record<EtapaId, string> = {
+  formulario: 'Envie o formulário para liberar esta etapa.',
+  acessos: 'Avise em todas as redes que adicionou a agência para liberar esta etapa.',
+  reuniao: 'Agende a reunião para liberar esta etapa.',
+  captacao: '',
 };
+
+function alertaDeBloqueio(etapas: EtapaNavegacao[], etapa: EtapaId): string {
+  const anterior = etapas[etapas.findIndex((e) => e.etapa === etapa) - 1];
+  return anterior ? LIBERA_A_SEGUINTE[anterior.etapa] : '';
+}
 
 /** Etapa anterior que ainda pede ação do cliente: é para lá que o botão do alerta leva. */
 function pendenteAntes(etapas: EtapaNavegacao[], etapa: EtapaId): EtapaNavegacao | undefined {
@@ -40,7 +49,7 @@ function pendenteAntes(etapas: EtapaNavegacao[], etapa: EtapaId): EtapaNavegacao
 }
 
 /**
- * Casca da página do cliente (S6-4, RN-79): linha do tempo com os 4 passos no topo e uma etapa por
+ * Casca da página do cliente (S6-4, RN-79): linha do tempo com os passos no topo e uma etapa por
  * vez. Etapa bloqueada abre só para leitura, com alerta e atalho para o que falta. As etapas chamam
  * `useAvancoEtapa().avancar()` ao concluir e a casca leva o cliente para a próxima.
  */
@@ -142,7 +151,7 @@ export function NavegacaoEtapas({
             {!e.liberada && (
               <div role="status" className={estilos.alerta}>
                 <p>
-                  <span aria-hidden="true">🔒</span> {ALERTA[e.etapa]}
+                  <span aria-hidden="true">🔒</span> {alertaDeBloqueio(etapas, e.etapa)}
                 </p>
                 {falta && (
                   <button

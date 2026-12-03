@@ -1,4 +1,4 @@
-import type { StatusOnboarding } from '../onboarding/index.js';
+import { ETAPAS_ONBOARDING, type StatusOnboarding, type TipoEtapa } from '../onboarding/index.js';
 import { transicaoPermitida } from './transicoes.js';
 
 /** Status de um agendamento, como o módulo agenda grava (seção 7). */
@@ -17,6 +17,8 @@ export interface FatosOnboarding {
   readonly reuniao: SituacaoAgendamento;
   readonly captacao: SituacaoAgendamento;
   readonly entregueEm: Date | null;
+  /** Etapas que este onboarding tem; sem informar, as quatro (RN-06). */
+  readonly etapas?: readonly TipoEtapa[];
 }
 
 /** Realizado vale mais que ativo; cancelado e não comparecimento pedem um novo agendamento. */
@@ -37,14 +39,26 @@ export function statusEtapaAgendada(
   return situacaoAgendamento(status) === 'nenhum' ? 'pendente' : 'concluida';
 }
 
-/** Status da jornada que as etapas e os agendamentos indicam (RN-49 a RN-52). */
+/**
+ * Status da jornada que as etapas e os agendamentos indicam (RN-49 a RN-52). Etapa que o
+ * onboarding não tem não segura o status: sem captação, a produção começa com a reunião
+ * realizada; sem reunião nem captação, ao concluir as outras etapas
+ * (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+ */
 export function derivarStatus(f: FatosOnboarding): StatusOnboarding {
+  const tem = (tipo: TipoEtapa) => (f.etapas ?? ETAPAS_ONBOARDING).includes(tipo);
   if (f.entregueEm) return 'primeiro_conteudo_entregue';
-  if (f.captacao === 'realizado') return 'em_producao';
+  if (tem('captacao') && f.captacao === 'realizado') return 'em_producao';
   if (!f.abriuLink) return f.conviteEnviado ? 'convite_enviado' : 'criado';
-  if (!f.formularioConcluido || !f.acessosConcluidos) return 'em_andamento';
-  if (f.reuniao === 'nenhum' || f.captacao === 'nenhum') return 'aguardando_agendamentos';
-  return f.reuniao === 'realizado' ? 'aguardando_captacao' : 'aguardando_reuniao';
+  if ((tem('formulario') && !f.formularioConcluido) || (tem('acessos') && !f.acessosConcluidos)) {
+    return 'em_andamento';
+  }
+  if ((tem('reuniao') && f.reuniao === 'nenhum') || (tem('captacao') && f.captacao === 'nenhum')) {
+    return 'aguardando_agendamentos';
+  }
+  const reuniaoFeita = !tem('reuniao') || f.reuniao === 'realizado';
+  if (!tem('captacao')) return reuniaoFeita ? 'em_producao' : 'aguardando_reuniao';
+  return reuniaoFeita ? 'aguardando_captacao' : 'aguardando_reuniao';
 }
 
 const FORA_DO_AUTOMATICO: ReadonlySet<StatusOnboarding> = new Set([

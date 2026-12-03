@@ -3,6 +3,7 @@ import {
   acessosAvisados,
   etapaInicial,
   liberacaoEtapas,
+  ORDEM_ETAPAS,
   type EtapaCliente,
   type FatosLiberacao,
   type SituacaoLiberacao,
@@ -13,6 +14,26 @@ import { plataformasPadrao, situacoesEscolhidas } from '../acessos/acessos.js';
 
 /** Agendamento que conta como "feito" para a liberação (RN-79): marcado, remarcado ou realizado. */
 const VALE = ['agendado', 'reagendado', 'realizado'] as const;
+
+/**
+ * Etapas que o onboarding tem, na ordem da jornada (decisão 2026-12-02-a-etapas-escolhidas-no-
+ * cadastro). Sem linha nenhuma (não deveria acontecer), valem as quatro.
+ */
+export function etapasPresentes(linhas: readonly { tipo: EtapaCliente }[]): EtapaCliente[] {
+  const presentes = ORDEM_ETAPAS.filter((e) => linhas.some((l) => l.tipo === e));
+  return presentes.length > 0 ? presentes : [...ORDEM_ETAPAS];
+}
+
+export async function etapasDoOnboarding(
+  prisma: PrismaDaAgencia,
+  onboardingId: string,
+): Promise<EtapaCliente[]> {
+  const linhas = await prisma.etapaOnboarding.findMany({
+    where: { onboardingId },
+    select: { tipo: true },
+  });
+  return etapasPresentes(linhas);
+}
 
 export async function fatosDoOnboarding(
   prisma: PrismaDaAgencia,
@@ -56,7 +77,7 @@ export async function etapasDoCliente(
       select: { tipo: true, status: true },
     }),
   ]);
-  const situacoes = liberacaoEtapas(fatos);
+  const situacoes = liberacaoEtapas(fatos, etapasPresentes(linhas));
   return {
     etapas: situacoes.map((s) => ({
       ...s,
@@ -82,9 +103,14 @@ export async function exigirEtapaLiberada(
   onboardingId: string,
   etapa: EtapaCliente,
 ): Promise<void> {
-  const situacao = liberacaoEtapas(await fatosDoOnboarding(prisma, onboardingId)).find(
-    (s) => s.etapa === etapa,
-  );
+  const [fatos, etapas] = await Promise.all([
+    fatosDoOnboarding(prisma, onboardingId),
+    etapasDoOnboarding(prisma, onboardingId),
+  ]);
+  if (!etapas.includes(etapa)) {
+    throw new RegraVioladaError('RN-06', 'Esta etapa não faz parte do seu onboarding');
+  }
+  const situacao = liberacaoEtapas(fatos, etapas).find((s) => s.etapa === etapa);
   if (situacao?.liberada) return;
   throw new RegraVioladaError(
     'RN-79',
@@ -101,7 +127,7 @@ export async function liberacaoEmLote(
   onboardingIds: readonly string[],
 ): Promise<Map<string, SituacaoLiberacao[]>> {
   const ids = [...onboardingIds];
-  const [padrao, respostas, escolhas, linhas, agendamentos] = await Promise.all([
+  const [padrao, respostas, escolhas, linhas, agendamentos, etapas] = await Promise.all([
     plataformasPadrao(prisma),
     prisma.respostaFormulario.findMany({
       where: { onboardingId: { in: ids }, enviadaEm: { not: null } },
@@ -114,6 +140,10 @@ export async function liberacaoEmLote(
     }),
     prisma.agendamento.findMany({
       where: { onboardingId: { in: ids }, status: { in: [...VALE] } },
+      select: { onboardingId: true, tipo: true },
+    }),
+    prisma.etapaOnboarding.findMany({
+      where: { onboardingId: { in: ids } },
       select: { onboardingId: true, tipo: true },
     }),
   ]);
@@ -130,12 +160,15 @@ export async function liberacaoEmLote(
     const dele = agendamentos.filter((a) => a.onboardingId === id);
     resultado.set(
       id,
-      liberacaoEtapas({
-        formularioEnviado: enviados.has(id),
-        acessosAvisados: acessosAvisados(situacoes),
-        reuniaoAgendada: dele.some((a) => a.tipo === 'reuniao'),
-        captacaoAgendada: dele.some((a) => a.tipo === 'captacao'),
-      }),
+      liberacaoEtapas(
+        {
+          formularioEnviado: enviados.has(id),
+          acessosAvisados: acessosAvisados(situacoes),
+          reuniaoAgendada: dele.some((a) => a.tipo === 'reuniao'),
+          captacaoAgendada: dele.some((a) => a.tipo === 'captacao'),
+        },
+        etapasPresentes(etapas.filter((e) => e.onboardingId === id)),
+      ),
     );
   }
   return resultado;

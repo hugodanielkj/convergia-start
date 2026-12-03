@@ -33,10 +33,15 @@ const FEITA: Record<EtapaCliente, keyof FatosLiberacao> = {
  * RN-79 (nova, PO 2026-11-14): formulário enviado libera Acessos; avisos em todas as plataformas
  * liberam Reunião; reunião agendada libera Captação. Se algo anterior volta atrás, só trava de
  * novo o que ainda não foi feito: uma etapa feita continua liberada.
+ * Etapa que a agência tirou do onboarding não entra: a seguinte depende da anterior que ficou
+ * (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
  */
-export function liberacaoEtapas(fatos: FatosLiberacao): SituacaoLiberacao[] {
+export function liberacaoEtapas(
+  fatos: FatosLiberacao,
+  etapas: readonly EtapaCliente[] = ORDEM_ETAPAS,
+): SituacaoLiberacao[] {
   const resultado: SituacaoLiberacao[] = [];
-  for (const etapa of ORDEM_ETAPAS) {
+  for (const etapa of ORDEM_ETAPAS.filter((e) => etapas.includes(e))) {
     const feita = fatos[FEITA[etapa]];
     const anterior = resultado.at(-1);
     const liberada = !anterior || feita || (anterior.liberada && anterior.feita);
@@ -52,11 +57,19 @@ export const acessosAvisados = (situacoes: readonly SituacaoAcesso[]): boolean =
 
 /** Etapa em que a página abre: a primeira liberada e ainda não feita; com tudo feito, a última. */
 export function etapaInicial(situacoes: readonly SituacaoLiberacao[]): EtapaCliente {
-  return situacoes.find((s) => s.liberada && !s.feita)?.etapa ?? ORDEM_ETAPAS[3];
+  return (
+    situacoes.find((s) => s.liberada && !s.feita)?.etapa ??
+    situacoes.at(-1)?.etapa ??
+    ORDEM_ETAPAS[3]
+  );
 }
 
-export function proximaEtapa(etapa: EtapaCliente): EtapaCliente | null {
-  return ORDEM_ETAPAS[ORDEM_ETAPAS.indexOf(etapa) + 1] ?? null;
+export function proximaEtapa(
+  etapa: EtapaCliente,
+  etapas: readonly EtapaCliente[] = ORDEM_ETAPAS,
+): EtapaCliente | null {
+  const ordem = ORDEM_ETAPAS.filter((e) => etapas.includes(e));
+  return ordem[ordem.indexOf(etapa) + 1] ?? null;
 }
 
 export const ehEtapaCliente = (valor: string): valor is EtapaCliente =>

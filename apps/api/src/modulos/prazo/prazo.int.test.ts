@@ -462,3 +462,76 @@ describe('RN-48 indicadores do prazo no painel', () => {
     expect(entregue.get(onboardingId)?.indicador).toBeNull();
   });
 });
+
+describe('etapas escolhidas no cadastro (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro)', () => {
+  async function clienteCom(c: Cenario, etapas: string[]) {
+    const r = await c.admin.inject({
+      method: 'POST',
+      url: '/clientes',
+      payload: {
+        nomeEmpresa: 'Cliente',
+        nomeContato: 'Contato',
+        email: `c-${randomUUID().slice(0, 8)}@t.com`,
+        etapas,
+      },
+    });
+    expect(r.statusCode).toBe(201);
+    const corpo = r.json<{
+      cliente: { onboarding: { id: string; etapas: { tipo: string }[] } };
+      link: { token: string };
+    }>();
+    return { token: corpo.link.token, onboarding: corpo.cliente.onboarding };
+  }
+
+  const etapasDoLink = async (c: Cenario, token: string) =>
+    (await c.publico.inject({ method: 'GET', url: `/publico/onboardings/${token}/etapas` })).json<{
+      etapas: { etapa: string; liberada: boolean }[];
+      atual: string;
+    }>();
+
+  it('cria o onboarding só com as etapas escolhidas, na ordem da jornada', async () => {
+    const c = await cenario();
+    const { token, onboarding } = await clienteCom(c, ['captacao', 'reuniao']);
+    expect(onboarding.etapas.map((e) => e.tipo)).toEqual(['reuniao', 'captacao']);
+    expect(await etapasDoLink(c, token)).toEqual({
+      etapas: [
+        expect.objectContaining({ etapa: 'reuniao', liberada: true }),
+        expect.objectContaining({ etapa: 'captacao', liberada: false }),
+      ],
+      atual: 'reuniao',
+    });
+  });
+
+  it('recusa onboarding sem nenhuma etapa', async () => {
+    const c = await cenario();
+    const r = await c.admin.inject({
+      method: 'POST',
+      url: '/clientes',
+      payload: { nomeEmpresa: 'X', nomeContato: 'Y', email: `x-${sufixo}@t.com`, etapas: [] },
+    });
+    expect(r.statusCode).toBe(422);
+  });
+
+  it('sem captação, o prazo conta da reunião e a captação é recusada', async () => {
+    const c = await cenario();
+    const { token } = await clienteCom(c, ['formulario', 'acessos', 'reuniao']);
+    await liberarAteReuniao(prisma, token);
+    expect((await reservar(c, token, 'reuniao', REUNIAO)).statusCode).toBe(201);
+    // Terça 17/11 + 5 dias úteis, pulando o feriado de 20/11 = 25/11.
+    expect(await prazo(c, token)).toEqual({ definido: true, data: '2026-11-25' });
+    expect((await reservar(c, token, 'captacao', QUARTA_9H)).statusCode).toBe(422);
+  });
+
+  it('sem reunião, a captação abre direto depois dos acessos', async () => {
+    const c = await cenario();
+    const { token } = await clienteCom(c, ['formulario', 'acessos', 'captacao']);
+    await liberarAteReuniao(prisma, token);
+    const situacao = await c.publico.inject({
+      method: 'GET',
+      url: `/publico/onboardings/${token}/captacao`,
+    });
+    expect(situacao.json()).toMatchObject({ situacao: 'pendente', intervaloDiasMin: 0 });
+    expect((await reservar(c, token, 'captacao', QUARTA_9H)).statusCode).toBe(201);
+    expect(await prazo(c, token)).toEqual({ definido: true, data: '2026-11-26' });
+  });
+});

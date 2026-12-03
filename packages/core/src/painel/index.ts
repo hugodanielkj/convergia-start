@@ -1,15 +1,13 @@
 import type { StatusOnboarding } from '../onboarding/index.js';
 
-export const TOTAL_ETAPAS = 4;
-
-/** RN-63: "X de 4 etapas". */
+/** RN-63: "X de N etapas"; N são as etapas que este onboarding tem (de 1 a 4). */
 export function progressoEtapas(etapas: readonly { status: string }[]): {
   concluidas: number;
   total: number;
 } {
   return {
     concluidas: etapas.filter((e) => e.status === 'concluida').length,
-    total: TOTAL_ETAPAS,
+    total: etapas.length,
   };
 }
 

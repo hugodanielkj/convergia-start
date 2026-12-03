@@ -41,6 +41,7 @@ export async function resumoDoLink(
       statusGeral: true,
       cliente: { select: { nomeEmpresa: true } },
       agencia: { select: { fusoHorario: true } },
+      etapas: { select: { tipo: true } },
     },
   });
   if (onboarding.statusGeral !== 'concluido') return { tipo: 'nao_concluido' };
@@ -63,12 +64,15 @@ export async function resumoDoLink(
     resumo: {
       empresa: onboarding.cliente.nomeEmpresa,
       fuso: onboarding.agencia.fusoHorario,
-      etapas: [
-        { etapa: 'formulario', em: resposta?.enviadaEm ?? null },
-        { etapa: 'acessos', em: acesso?.atualizadoEm ?? null },
-        { etapa: 'reuniao', em: reuniao },
-        { etapa: 'captacao', em: captacao },
-      ],
+      // Só as etapas que o onboarding teve (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+      etapas: (
+        [
+          { etapa: 'formulario', em: resposta?.enviadaEm ?? null },
+          { etapa: 'acessos', em: acesso?.atualizadoEm ?? null },
+          { etapa: 'reuniao', em: reuniao },
+          { etapa: 'captacao', em: captacao },
+        ] as const
+      ).filter((e) => onboarding.etapas.some((x) => x.tipo === e.etapa)),
       primeiroConteudoEm: entrega,
       concluidoEm: encerramento,
     },

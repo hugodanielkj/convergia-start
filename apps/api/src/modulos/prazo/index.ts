@@ -16,16 +16,16 @@ const corpoAjuste = z.object({ data: z.string().max(10), justificativa: z.string
 /**
  * Módulo prazo (S4-5): calcula a data de liberação dos primeiros conteúdos quando a captação é
  * agendada e recalcula quando ela muda de dia, é cancelada ou o cliente não comparece
- * (RN-43 a RN-46). Reage aos eventos da agenda; não é chamado por ela.
+ * (RN-43 a RN-46). Sem a etapa captação, conta da reunião ou da conclusão das etapas (decisão
+ * 2026-12-02), por isso também reage à reunião e às etapas. Reage a eventos; não é chamado.
  */
 export default function prazo(app: FastifyInstance): Promise<void> {
   const { eventos, prisma, relogio } = app.deps;
 
-  const aoMudarCaptacao = async (evento: {
+  const recalcularDoEvento = async (evento: {
     agenciaId: string;
-    dados: { onboardingId: string; tipo: 'reuniao' | 'captacao' };
+    dados: { onboardingId: string };
   }): Promise<void> => {
-    if (evento.dados.tipo !== 'captacao') return;
     await recalcularPrazo(
       prisma,
       eventos,
@@ -34,10 +34,11 @@ export default function prazo(app: FastifyInstance): Promise<void> {
       relogio.agora(),
     );
   };
-  eventos.assinar('agendamento.criado', aoMudarCaptacao);
-  eventos.assinar('agendamento.reagendado', aoMudarCaptacao);
-  eventos.assinar('agendamento.cancelado', aoMudarCaptacao);
-  eventos.assinar('agendamento.nao_compareceu', aoMudarCaptacao);
+  eventos.assinar('agendamento.criado', recalcularDoEvento);
+  eventos.assinar('agendamento.reagendado', recalcularDoEvento);
+  eventos.assinar('agendamento.cancelado', recalcularDoEvento);
+  eventos.assinar('agendamento.nao_compareceu', recalcularDoEvento);
+  eventos.assinar('onboarding.etapas_mudaram', recalcularDoEvento);
 
   // Página do cliente (RN-45): o prazo só aparece depois que a captação foi agendada.
   app.get('/publico/onboardings/:token/prazo', async (request, reply) => {

@@ -33,8 +33,10 @@ export async function aplicarPersonalizacao(
   const base = `/onboardings/${encodeURIComponent(onboardingId)}`;
   const avisos: string[] = [];
 
+  // Etapa removida no cadastro não tem o que personalizar.
+  const etapas = dados.getAll('etapas');
   const perguntas = dados.get(CAMPO_PERGUNTAS);
-  if (typeof perguntas === 'string' && perguntas !== '') {
+  if (etapas.includes('formulario') && typeof perguntas === 'string' && perguntas !== '') {
     const aviso = await enviar(
       `${base}/formulario/personalizacao`,
       { campos: JSON.parse(perguntas) as unknown },
@@ -44,7 +46,7 @@ export async function aplicarPersonalizacao(
     if (aviso) avisos.push(aviso);
   }
 
-  if (dados.get(CAMPO_ACESSOS_MEXEU) === '1') {
+  if (etapas.includes('acessos') && dados.get(CAMPO_ACESSOS_MEXEU) === '1') {
     const plataformas = dados.getAll(CAMPO_PLATAFORMAS).filter((p) => typeof p === 'string');
     const aviso = await enviar(
       `${base}/acessos/escolha`,

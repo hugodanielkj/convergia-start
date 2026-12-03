@@ -1,6 +1,10 @@
 import type { ClienteApi, LinkVisao } from './api';
 import { descreverMotivos, mensagemDeErroCampo } from './mensagens';
 
+/** Etapas do onboarding na ordem da jornada (RN-06); a API confere a escolha. */
+export const ETAPAS_ONBOARDING = ['formulario', 'acessos', 'reuniao', 'captacao'] as const;
+export type TipoEtapa = (typeof ETAPAS_ONBOARDING)[number];
+
 export interface Valores {
   readonly nomeEmpresa: string;
   readonly nomeContato: string;
@@ -9,6 +13,8 @@ export interface Valores {
   readonly enviarConviteDepois: boolean;
   /** RN-08: só o Admin vê o seletor; vazio = o Admin fica como responsável. */
   readonly responsavelId: string;
+  /** Etapas que ficam no onboarding; o formulário começa com as quatro. */
+  readonly etapas: readonly TipoEtapa[];
 }
 
 export type EstadoCadastro =
@@ -54,6 +60,7 @@ export function lerValores(dados: FormData): Valores {
     email: texto(dados, 'email'),
     enviarConviteDepois: texto(dados, 'enviarConviteDepois') === 'on',
     responsavelId: texto(dados, 'responsavelId'),
+    etapas: ETAPAS_ONBOARDING.filter((e) => dados.getAll('etapas').includes(e)),
   };
 }
 

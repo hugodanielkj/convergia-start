@@ -1,6 +1,6 @@
 import type { PrismaClient } from '../../base/prisma.js';
 import type { LinkLocalizado } from '../link/localizar-link.js';
-import { carregarContexto, inicioDaReuniao } from '../agenda/slots-publicos.js';
+import { carregarContexto, inicioDaReuniao, temEtapaReuniao } from '../agenda/slots-publicos.js';
 
 export type SituacaoCaptacao = 'bloqueada' | 'pendente' | 'agendada' | 'realizada';
 
@@ -29,10 +29,13 @@ export async function situacaoDaCaptacao(
   prismaBruto: PrismaClient,
   link: LinkLocalizado,
 ): Promise<VisaoCaptacao> {
-  const { prisma, intervaloReuniaoCaptacaoDiasMin: intervaloDiasMin } = await carregarContexto(
+  const { prisma, intervaloReuniaoCaptacaoDiasMin } = await carregarContexto(
     prismaBruto,
     link.agenciaId,
   );
+  // Sem a etapa reunião, a captação não espera por ela (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+  const comReuniao = await temEtapaReuniao(prisma, link.onboardingId);
+  const intervaloDiasMin = comReuniao ? intervaloReuniaoCaptacaoDiasMin : 0;
   const captacoes = await prisma.agendamento.findMany({
     where: { onboardingId: link.onboardingId, tipo: 'captacao' },
     orderBy: { inicio: 'desc' },
@@ -61,7 +64,7 @@ export async function situacaoDaCaptacao(
     };
   }
 
-  if ((await inicioDaReuniao(prisma, link.onboardingId)) === null) {
+  if (comReuniao && (await inicioDaReuniao(prisma, link.onboardingId)) === null) {
     return {
       situacao: 'bloqueada',
       motivoBloqueio:

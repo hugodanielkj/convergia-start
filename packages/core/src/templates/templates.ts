@@ -96,6 +96,19 @@ export function preencherTemplate(
   );
 }
 
+/**
+ * Tira as linhas que usam alguma destas variáveis: na confirmação de um onboarding sem reunião ou
+ * sem captação, a linha daquela etapa não aparece (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+ */
+export function removerLinhasCom(texto: string, variaveis: readonly VariavelTemplate[]): string {
+  return texto
+    .split('\n')
+    .filter(
+      (linha) => !variaveisUsadas(linha).some((v) => (variaveis as readonly string[]).includes(v)),
+    )
+    .join('\n');
+}
+
 /** Dados de exemplo da pré-visualização na tela de configuração. */
 export const VALORES_EXEMPLO: Readonly<Record<VariavelTemplate, string>> = {
   nome_contato: 'Maria',
