@@ -71,6 +71,8 @@ export default async function PaginaOnboarding({ params }: { params: Promise<{ t
 
   // Liberação sequencial (RN-79): o que está liberado e onde a página abre.
   const { etapas, atual } = (await (await chamar(token, '/etapas')).json()) as Etapas;
+  // Só monta as etapas que o onboarding tem: a agência pode ter tirado algumas no cadastro.
+  const tem = (etapa: EtapaId) => etapas.some((e) => e.etapa === etapa);
   return (
     <main className={estilos.pagina}>
       <header className={estilos.boasVindas}>
@@ -85,10 +87,10 @@ export default async function PaginaOnboarding({ params }: { params: Promise<{ t
         etapas={etapas}
         atual={atual}
         paineis={{
-          formulario: <EtapaFormulario token={token} />,
-          acessos: <EtapaAcessos token={token} />,
-          reuniao: <EtapaReuniao token={token} />,
-          captacao: <EtapaCaptacao token={token} />,
+          formulario: tem('formulario') && <EtapaFormulario token={token} />,
+          acessos: tem('acessos') && <EtapaAcessos token={token} />,
+          reuniao: tem('reuniao') && <EtapaReuniao token={token} />,
+          captacao: tem('captacao') && <EtapaCaptacao token={token} />,
         }}
       />
     </main>

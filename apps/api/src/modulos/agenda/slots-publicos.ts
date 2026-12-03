@@ -138,9 +138,11 @@ export async function slotsLivres(
   if (tipo !== 'captacao') return livres;
 
   // RN-39: sem reunião agendada (ou já feita) não há horário de captação; com ela, só depois do
-  // intervalo mínimo. Sem saber de quem é o pedido, a captação não oferece nada.
-  const reuniaoInicio =
-    onboardingId === undefined ? null : await inicioDaReuniao(prisma, onboardingId);
+  // intervalo mínimo. Sem saber de quem é o pedido, a captação não oferece nada. Onboarding sem a
+  // etapa reunião não tem o que esperar (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
+  if (onboardingId === undefined) return [];
+  if (!(await temEtapaReuniao(prisma, onboardingId))) return livres;
+  const reuniaoInicio = await inicioDaReuniao(prisma, onboardingId);
   if (reuniaoInicio === null) return [];
   return livres.filter((s) =>
     captacaoRespeitaIntervalo(
@@ -150,6 +152,17 @@ export async function slotsLivres(
       fusoAgencia,
     ),
   );
+}
+
+export async function temEtapaReuniao(
+  prisma: PrismaDaAgencia,
+  onboardingId: string,
+): Promise<boolean> {
+  const etapa = await prisma.etapaOnboarding.findFirst({
+    where: { onboardingId, tipo: 'reuniao' },
+    select: { id: true },
+  });
+  return etapa !== null;
 }
 
 /** Início da primeira reunião do onboarding que está marcada ou já aconteceu (RN-39). */

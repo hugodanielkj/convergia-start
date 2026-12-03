@@ -1,18 +1,28 @@
 'use client';
 
 import Link from 'next/link';
-import { useActionState, type ReactNode } from 'react';
+import { useActionState, useState, type ReactNode } from 'react';
 import { cadastrarClienteAction } from './actions';
+import { EscolhaEtapas } from './EscolhaEtapas';
 import { textoDoConvite } from './formatar';
 import { LinkParaCopiar } from './LinkParaCopiar';
-import type { EstadoCadastro } from './processar';
+import { ETAPAS_ONBOARDING, type EstadoCadastro, type TipoEtapa } from './processar';
 import estilos from './clientes.module.css';
 
 const INICIAL: EstadoCadastro = { tipo: 'inicial' };
 
-/** `children`: seções de personalização da trilha A (S6-2, S6-3), antes do botão de cadastrar. */
-export function FormularioCliente({ children }: { children?: ReactNode }) {
+interface Props {
+  /** Escolha do responsável (RN-08), antes das etapas. */
+  readonly children?: ReactNode;
+  /** Personalização das perguntas (S6-2): some se a etapa formulário for removida. */
+  readonly secaoPerguntas?: ReactNode;
+  /** Personalização dos acessos (S6-3): some se a etapa acessos for removida. */
+  readonly secaoAcessos?: ReactNode;
+}
+
+export function FormularioCliente({ children, secaoPerguntas, secaoAcessos }: Props) {
   const [estado, enviar, pendente] = useActionState(cadastrarClienteAction, INICIAL);
+  const [etapas, setEtapas] = useState<TipoEtapa[]>([...ETAPAS_ONBOARDING]);
 
   if (estado.tipo === 'criado') {
     return (
@@ -90,6 +100,11 @@ export function FormularioCliente({ children }: { children?: ReactNode }) {
       />
 
       {children}
+
+      <EscolhaEtapas etapas={etapas} aoMudar={setEtapas} />
+      {/* `hidden` em vez de tirar da tela: incluir a etapa de volta mantém o que foi personalizado. */}
+      <div hidden={!etapas.includes('formulario')}>{secaoPerguntas}</div>
+      <div hidden={!etapas.includes('acessos')}>{secaoAcessos}</div>
 
       <label className={estilos.opcao}>
         <input

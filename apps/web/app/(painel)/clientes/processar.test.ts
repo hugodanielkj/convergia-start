@@ -32,6 +32,7 @@ const valores = {
   email: '',
   enviarConviteDepois: false,
   responsavelId: '',
+  etapas: [],
 };
 
 describe('lerValores', () => {
@@ -46,6 +47,7 @@ describe('lerValores', () => {
       email: '',
       enviarConviteDepois: false,
       responsavelId: '',
+      etapas: [],
     });
   });
 
@@ -93,6 +95,7 @@ describe('RN-04, RN-05, RN-07 cadastro pela tela', () => {
       whatsapp,
       email,
       enviarConviteDepois,
+      etapas: [],
       confirmarDuplicidade: false,
     });
   });
@@ -217,5 +220,15 @@ describe('RN-12 novo link pela tela', () => {
     expect(await processarNovoLink(formulario({ onboardingId: 'ob1' }), caiu)).toMatchObject({
       tipo: 'falha',
     });
+  });
+});
+
+describe('etapas escolhidas no cadastro (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro)', () => {
+  it('lê as etapas marcadas na ordem da jornada e ignora valores estranhos', () => {
+    const dados = new FormData();
+    dados.append('etapas', 'captacao');
+    dados.append('etapas', 'formulario');
+    dados.append('etapas', 'contrato');
+    expect(lerValores(dados).etapas).toEqual(['formulario', 'captacao']);
   });
 });

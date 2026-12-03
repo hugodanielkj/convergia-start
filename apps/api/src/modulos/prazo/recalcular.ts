@@ -1,6 +1,6 @@
 import { dataLocal, type Bloqueio } from '@convergia/core/agenda';
 import type { PublicadorEventos } from '@convergia/core/base';
-import { calcularPrazoLiberacao, prazoMudou } from '@convergia/core/prazo';
+import { baseDoPrazo, calcularPrazoLiberacao, prazoMudou } from '@convergia/core/prazo';
 import { escopoAgencia } from '../../base/escopo-agencia.js';
 import type { PrismaClient } from '../../base/prisma.js';
 
@@ -26,11 +26,13 @@ export type ResultadoRecalculo =
   | { readonly mudou: true; readonly data: string | null; readonly anterior: string | null };
 
 /**
- * Deixa o prazo do onboarding coerente com a captação (RN-43 a RN-46). Pode ser chamada quantas
- * vezes for preciso: lê o estado atual e só grava se algo mudou.
- * - Sem captação marcada ou feita: não há prazo (RN-45); um prazo anterior é desfeito.
- * - Captação no mesmo dia da usada no cálculo: o prazo fica como está, inclusive um ajuste manual.
- * - Captação em outro dia: recalcula com o prazo de produção e os bloqueios de agora.
+ * Deixa o prazo do onboarding coerente com a data de onde ele conta (RN-43 a RN-46): a captação;
+ * sem a etapa captação, a reunião; sem as duas, o dia em que a última etapa foi concluída
+ * (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro). A coluna `captacaoData` guarda essa data.
+ * Pode ser chamada quantas vezes for preciso: lê o estado atual e só grava se algo mudou.
+ * - Sem a data de partida: não há prazo (RN-45); um prazo anterior é desfeito.
+ * - Partida no mesmo dia da usada no cálculo: o prazo fica como está, inclusive um ajuste manual.
+ * - Partida em outro dia: recalcula com o prazo de produção e os bloqueios de agora.
  */
 export async function recalcularPrazo(
   prismaBruto: PrismaClient,
@@ -57,27 +59,18 @@ export async function recalcularPrazo(
   const resultado = await prisma.$transaction(async (tx) => {
     // Dois eventos do mesmo onboarding ao mesmo tempo (ex.: reagendou duas vezes) entram em fila.
     await tx.$executeRaw`SELECT pg_advisory_xact_lock(hashtext(${`prazo:${onboardingId}`}))`;
-    const captacoes = await tx.agendamento.findMany({
-      where: {
-        onboardingId,
-        tipo: 'captacao',
-        status: { in: ['agendado', 'reagendado', 'realizado'] },
-      },
-      orderBy: { inicio: 'desc' },
-      select: { inicio: true, status: true },
-    });
-    const captacao = captacoes.find((c) => c.status !== 'realizado') ?? captacoes[0];
+    const partida = await dataDePartida(tx, onboardingId, agencia.fusoHorario);
     const atual = await tx.prazoLiberacao.findUnique({ where: { onboardingId } });
     const anterior = atual ? textoDaData(atual.data) : null;
 
-    if (!captacao) {
+    if (partida === null) {
       if (!atual) return { mudou: false as const, data: null };
       await tx.prazoLiberacao.delete({ where: { onboardingId } });
       await auditar(tx, agenciaId, onboardingId, 'prazo.removido', { anterior });
       return { mudou: true as const, data: null, anterior };
     }
 
-    const dataCaptacao = dataLocal(captacao.inicio, agencia.fusoHorario);
+    const dataCaptacao = partida;
     if (atual && textoDaData(atual.captacaoData) === dataCaptacao) {
       return { mudou: false as const, data: anterior };
     }
@@ -123,6 +116,31 @@ export async function recalcularPrazo(
 }
 
 type Transacao = Parameters<Parameters<ReturnType<typeof escopoAgencia>['$transaction']>[0]>[0];
+
+/** Dia (fuso da agência) de onde o prazo conta, ou nulo se ainda não há (RN-45). */
+async function dataDePartida(
+  tx: Transacao,
+  onboardingId: string,
+  fuso: string,
+): Promise<string | null> {
+  const etapas = await tx.etapaOnboarding.findMany({
+    where: { onboardingId },
+    select: { tipo: true, status: true, atualizadoEm: true },
+  });
+  const base = baseDoPrazo(etapas.length > 0 ? etapas.map((e) => e.tipo) : ['captacao']);
+  if (base === 'conclusao') {
+    if (etapas.some((e) => e.status !== 'concluida')) return null;
+    const ultima = Math.max(...etapas.map((e) => e.atualizadoEm.getTime()));
+    return dataLocal(new Date(ultima), fuso);
+  }
+  const marcados = await tx.agendamento.findMany({
+    where: { onboardingId, tipo: base, status: { in: ['agendado', 'reagendado', 'realizado'] } },
+    orderBy: { inicio: 'desc' },
+    select: { inicio: true, status: true },
+  });
+  const marco = marcados.find((c) => c.status !== 'realizado') ?? marcados[0];
+  return marco ? dataLocal(marco.inicio, fuso) : null;
+}
 
 async function auditar(
   tx: Transacao,

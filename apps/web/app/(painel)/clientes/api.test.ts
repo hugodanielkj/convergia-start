@@ -8,6 +8,7 @@ const dados: DadosCadastro = {
   email: '',
   confirmarDuplicidade: false,
   enviarConviteDepois: false,
+  etapas: ['formulario', 'acessos', 'reuniao', 'captacao'],
 };
 const cliente = {
   id: 'c1',

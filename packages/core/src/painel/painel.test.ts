@@ -22,6 +22,10 @@ describe('RN-63 progresso', () => {
         { status: 'pendente' },
       ]),
     ).toEqual({ concluidas: 2, total: 4 });
+    expect(progressoEtapas([{ status: 'concluida' }, { status: 'pendente' }])).toEqual({
+      concluidas: 1,
+      total: 2,
+    });
   });
 });
 

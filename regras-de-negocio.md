@@ -160,7 +160,7 @@ As etapas A–D são liberadas **em sequência** (RN-79): o cliente pode salvar 
 
 **RN-04** — Campos obrigatórios do cliente: nome da empresa, nome do contato, telefone WhatsApp **ou** e-mail (pelo menos um canal de contato válido).
 **RN-05** — Telefone deve ser validado e normalizado (formato E.164, DDI 55 por padrão). E-mail deve ser validado.
-**RN-06** — Ao criar um cliente, o sistema cria automaticamente **um** onboarding com as quatro etapas (formulário, acessos, reunião, captação), todas em status `pendente`.
+**RN-06** — Ao criar um cliente, o sistema cria automaticamente **um** onboarding com as quatro etapas (formulário, acessos, reunião, captação), todas em status `pendente`. _(Revisado em 2026-12-02 com o PO: a agência pode remover etapas no cadastro, mantendo ao menos uma; ver decisão `2026-12-02-a-etapas-escolhidas-no-cadastro`.)_
 **RN-07** — Um cliente só pode ter **um onboarding ativo** por vez. Cadastro duplicado (mesmo e-mail ou telefone na mesma agência) deve alertar o usuário antes de criar.
 **RN-08** — O Admin pode atribuir um responsável ao onboarding; se não atribuir, o responsável padrão é o Admin.
 **RN-09** — A criação do cliente dispara o envio do convite automaticamente, a menos que o usuário marque "enviar convite depois".
@@ -215,7 +215,7 @@ As etapas A–D são liberadas **em sequência** (RN-79): o cliente pode salvar 
 ### 6.6 Etapa D — Primeira captação
 
 **RN-38** — O cliente escolhe data e horário da captação entre os slots de `Disponibilidade` do tipo `captacao`, com duração definida em configuração **[CONFIGURÁVEL]**.
-**RN-39** — A captação deve ser agendada **depois da primeira reunião**, com intervalo mínimo `intervalo_reuniao_captacao_dias_min` **[CONFIGURÁVEL, padrão sugerido: 1 dia]**. Se a reunião ainda não estiver agendada, a etapa D fica `bloqueada` com explicação clara ao cliente.
+**RN-39** — A captação deve ser agendada **depois da primeira reunião**, com intervalo mínimo `intervalo_reuniao_captacao_dias_min` **[CONFIGURÁVEL, padrão sugerido: 1 dia]**. Se a reunião ainda não estiver agendada, a etapa D fica `bloqueada` com explicação clara ao cliente. _(2026-12-02: onboarding sem a etapa reunião libera a captação logo após a etapa anterior, sem intervalo.)_
 **RN-40** — Campos adicionais da captação: endereço/local, contato no local, observações (ex.: produtos a filmar, restrições). Local é obrigatório quando a captação for presencial.
 **RN-41** — Regras de reserva, reagendamento, cancelamento e não comparecimento seguem RN-33 a RN-37, adaptadas à captação.
 **RN-42** — Se o responsável pela captação for diferente do responsável pelo onboarding, a disponibilidade considerada é a do profissional de captação.
@@ -224,7 +224,7 @@ As etapas A–D são liberadas **em sequência** (RN-79): o cliente pode salvar 
 
 **RN-43** — O prazo é **calculado automaticamente** como:
 `prazo_liberacao = data_captacao + prazo_producao_dias_uteis`
-onde `prazo_producao_dias_uteis` é **[CONFIGURÁVEL por agência, padrão sugerido: 5]**.
+onde `prazo_producao_dias_uteis` é **[CONFIGURÁVEL por agência, padrão sugerido: 5]**. _(2026-12-02: sem a etapa captação, conta da reunião; sem reunião nem captação, do dia em que o cliente conclui a última etapa.)_
 **RN-44** — Dias úteis desconsideram sábados, domingos, feriados nacionais e os `Bloqueio` cadastrados.
 **RN-45** — O prazo só é **confirmado e comunicado** ao cliente depois que a captação estiver agendada. Antes disso, a tela mostra "o prazo será definido após o agendamento da captação".
 **RN-46** — Se a captação for reagendada, o prazo é **recalculado** e o cliente é notificado da nova data.

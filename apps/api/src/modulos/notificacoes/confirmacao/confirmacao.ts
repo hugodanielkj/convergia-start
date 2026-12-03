@@ -2,7 +2,12 @@ import { dataLocal } from '@convergia/core/agenda';
 import type { PublicadorEventos } from '@convergia/core/base';
 import { dataNaMensagem, horaNaMensagem } from '@convergia/core/lembretes';
 import { onboardingAtivo } from '@convergia/core/onboarding';
-import { preencherTemplate } from '@convergia/core/templates';
+import { baseDoPrazo } from '@convergia/core/prazo';
+import {
+  preencherTemplate,
+  removerLinhasCom,
+  type VariavelTemplate,
+} from '@convergia/core/templates';
 import type { PrismaDaAgencia } from '../../../base/escopo-agencia.js';
 import { linkAtual, urlDoLink } from '../../link/link-atual.js';
 import { textoDaData } from '../../prazo/recalcular.js';
@@ -21,10 +26,16 @@ const MARCADOS = ['agendado', 'reagendado', 'realizado'] as const;
 /** "2026-12-03" → "03/12/2026". */
 const dataDoPrazo = (data: Date): string => textoDaData(data).split('-').reverse().join('/');
 
+const LINHA_DA_ETAPA: Record<'reuniao' | 'captacao', readonly VariavelTemplate[]> = {
+  reuniao: ['data_reuniao', 'hora_reuniao'],
+  captacao: ['data_captacao', 'hora_captacao', 'local_captacao'],
+};
+
 /**
  * Confirmação final com prazo (seção 8, critério 1 da seção 12): sai na hora, sem esperar a janela,
- * quando as 4 etapas estão concluídas e o prazo foi calculado. A chave inclui o prazo e o horário da
- * captação: reagendar a captação manda uma confirmação nova (RN-46); o resto nunca repete.
+ * quando todas as etapas do onboarding estão concluídas e o prazo foi calculado. A chave inclui o
+ * prazo e o horário da partida do prazo: reagendar manda uma confirmação nova (RN-46); o resto nunca
+ * repete. Linhas de reunião ou captação que o onboarding não tem saem do texto (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro).
  */
 export async function enfileirarConfirmacao(
   prisma: PrismaDaAgencia,
@@ -36,7 +47,7 @@ export async function enfileirarConfirmacao(
     where: { id: onboardingId },
     select: {
       statusGeral: true,
-      etapas: { select: { status: true } },
+      etapas: { select: { tipo: true, status: true } },
       prazo: { select: { data: true, captacaoData: true } },
       agencia: { select: { fusoHorario: true } },
       agendamentos: {
@@ -48,24 +59,38 @@ export async function enfileirarConfirmacao(
   });
   if (!o?.prazo || !onboardingAtivo(o.statusGeral)) return false;
   if (o.etapas.length === 0 || o.etapas.some((e) => e.status !== 'concluida')) return false;
+  const tipos = o.etapas.map((e) => e.tipo);
+  const tem = (tipo: 'reuniao' | 'captacao') => tipos.includes(tipo);
   const reuniao = o.agendamentos.find((a) => a.tipo === 'reuniao');
   const captacao = o.agendamentos.find((a) => a.tipo === 'captacao');
-  if (!reuniao || !captacao) return false;
+  if ((tem('reuniao') && !reuniao) || (tem('captacao') && !captacao)) return false;
 
   const fuso = o.agencia.fusoHorario;
-  // Captação remarcada para outro dia: espera o prazo novo, que chega pelo evento do prazo.
-  if (textoDaData(o.prazo.captacaoData) !== dataLocal(captacao.inicio, fuso)) return false;
+  // Partida do prazo remarcada para outro dia: espera o prazo novo, que chega pelo evento do prazo.
+  const base = baseDoPrazo(tipos);
+  const partida = base === 'captacao' ? captacao : base === 'reuniao' ? reuniao : undefined;
+  if (partida && textoDaData(o.prazo.captacaoData) !== dataLocal(partida.inicio, fuso))
+    return false;
   const link = await linkAtual(prisma, deps.chaveLink, onboardingId);
   const valores = {
     ...(await valoresDoOnboarding(prisma, onboardingId, link ? urlDoLink(deps.urlApp, link) : '')),
-    data_reuniao: dataNaMensagem(reuniao.inicio, fuso),
-    hora_reuniao: horaNaMensagem(reuniao.inicio, fuso),
-    data_captacao: dataNaMensagem(captacao.inicio, fuso),
-    hora_captacao: horaNaMensagem(captacao.inicio, fuso),
-    local_captacao: captacao.dadosCaptacao?.local ?? 'local a combinar',
+    ...(reuniao && {
+      data_reuniao: dataNaMensagem(reuniao.inicio, fuso),
+      hora_reuniao: horaNaMensagem(reuniao.inicio, fuso),
+    }),
+    ...(captacao && {
+      data_captacao: dataNaMensagem(captacao.inicio, fuso),
+      hora_captacao: horaNaMensagem(captacao.inicio, fuso),
+      local_captacao: captacao.dadosCaptacao?.local ?? 'local a combinar',
+    }),
     prazo_liberacao: dataDoPrazo(o.prazo.data),
   };
-  const corpo = preencherTemplate(await textoDoTemplate(prisma, 'confirmacao_prazo'), valores);
+  const ausentes = (['reuniao', 'captacao'] as const).filter((t) => !tem(t));
+  const texto = removerLinhasCom(
+    await textoDoTemplate(prisma, 'confirmacao_prazo'),
+    ausentes.flatMap((t) => LINHA_DA_ETAPA[t]),
+  );
+  const corpo = preencherTemplate(texto, valores);
   const r = await enfileirarNotificacao(
     prisma,
     deps.eventos,
@@ -74,7 +99,7 @@ export async function enfileirarConfirmacao(
       onboardingId,
       tipo: 'confirmacao_prazo',
       categoria: 'transacional',
-      chave: `confirmacao_prazo:${onboardingId}:${textoDaData(o.prazo.data)}:${captacao.inicio.toISOString()}`,
+      chave: `confirmacao_prazo:${onboardingId}:${textoDaData(o.prazo.data)}:${partida?.inicio.toISOString() ?? textoDaData(o.prazo.captacaoData)}`,
       corpo,
     },
     agora,

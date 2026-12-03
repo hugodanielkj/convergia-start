@@ -41,6 +41,8 @@ export interface DadosCadastro {
   readonly enviarConviteDepois: boolean;
   /** RN-08: escolhido pelo Admin; ausente = o Admin. */
   readonly responsavelId?: string;
+  /** Etapas que ficam no onboarding; a API exige ao menos uma. */
+  readonly etapas: readonly string[];
 }
 
 export type ResultadoCadastro =

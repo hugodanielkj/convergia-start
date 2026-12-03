@@ -31,12 +31,13 @@ export default async function PaginaNovoCliente() {
   return (
     <>
       <h1>Novo cliente</h1>
-      <FormularioCliente>
+      <FormularioCliente
+        secaoPerguntas={perguntas && <SecaoPerguntasCadastro padrao={perguntas.campos} />}
+        secaoAcessos={acessos && <SecaoAcessosCadastro padrao={acessos} />}
+      >
         {equipe && equipe.responsaveis.length > 1 && (
           <SeletorResponsavel responsaveis={equipe.responsaveis} euId={usuario.id} />
         )}
-        {perguntas && <SecaoPerguntasCadastro padrao={perguntas.campos} />}
-        {acessos && <SecaoAcessosCadastro padrao={acessos} />}
       </FormularioCliente>
     </>
   );

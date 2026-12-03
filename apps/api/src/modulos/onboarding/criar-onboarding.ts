@@ -10,6 +10,7 @@ import {
   criarEtapasIniciais,
   onboardingAtivo,
   STATUS_ONBOARDING,
+  validarEtapasEscolhidas,
   type StatusEtapa,
   type StatusOnboarding,
   type TipoEtapa,
@@ -55,15 +56,30 @@ export async function resolverResponsavel(
   return admin.id;
 }
 
-/** Dados de um onboarding novo com as quatro etapas pendentes (RN-06), prontos para o Prisma. */
-export function dadosNovoOnboarding(agenciaId: string, responsavelId: string, link: DadosLink) {
+/**
+ * Etapas do onboarding novo: as quatro, ou as que a agência deixou no cadastro (decisão
+ * 2026-12-02-a-etapas-escolhidas-no-cadastro). Recusa lista vazia ou com etapa desconhecida.
+ */
+export function etapasDoNovoOnboarding(escolhidas: readonly string[] | undefined): TipoEtapa[] {
+  const resultado = validarEtapasEscolhidas(escolhidas);
+  if (!resultado.ok) throw new RegraVioladaError('RN-06', resultado.mensagem);
+  return resultado.etapas;
+}
+
+/** Dados de um onboarding novo com as etapas escolhidas pendentes (RN-06), prontos para o Prisma. */
+export function dadosNovoOnboarding(
+  agenciaId: string,
+  responsavelId: string,
+  link: DadosLink,
+  etapas: readonly TipoEtapa[],
+) {
   return {
     id: randomUUID(),
     agenciaId,
     responsavelId,
     link: { create: link },
     etapas: {
-      create: criarEtapasIniciais().map((etapa) => ({ agenciaId, ...etapa })),
+      create: criarEtapasIniciais(etapas).map((etapa) => ({ agenciaId, ...etapa })),
     },
   };
 }
@@ -79,7 +95,9 @@ export async function criarOnboardingParaCliente(
   responsavelId: string | undefined,
   agora: Date,
   chaveLink: Uint8Array | null,
+  etapasEscolhidas?: readonly string[],
 ): Promise<{ onboarding: OnboardingResumo; link: LinkEmitido }> {
+  const etapas = etapasDoNovoOnboarding(etapasEscolhidas);
   const cliente = await prisma.cliente.findUnique({
     where: { id: clienteId },
     select: { id: true },
@@ -94,7 +112,7 @@ export async function criarOnboardingParaCliente(
 
   const responsavel = await resolverResponsavel(prisma, usuario, responsavelId);
   const link = await prepararLink(prisma, usuario.agenciaId, agora, chaveLink);
-  const dados = dadosNovoOnboarding(usuario.agenciaId, responsavel, link.dados);
+  const dados = dadosNovoOnboarding(usuario.agenciaId, responsavel, link.dados, etapas);
   try {
     const [criado] = await prisma.$transaction([
       prisma.onboarding.create({
@@ -108,7 +126,7 @@ export async function criarOnboardingParaCliente(
           acao: 'onboarding.criado',
           entidade: 'Onboarding',
           entidadeId: dados.id,
-          dados: { clienteId, responsavelId: responsavel },
+          dados: { clienteId, responsavelId: responsavel, etapas },
         },
       }),
     ]);

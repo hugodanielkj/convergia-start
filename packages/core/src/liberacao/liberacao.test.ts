@@ -130,3 +130,32 @@ describe('RN-79 navegação do cliente', () => {
     expect(proximaEtapa('captacao')).toBeNull();
   });
 });
+
+describe('RN-79 com etapas removidas no cadastro (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro)', () => {
+  it('sem reunião, a captação depende dos acessos', () => {
+    const etapas = ['formulario', 'acessos', 'captacao'] as const;
+    const situacoes = liberacaoEtapas({ ...nada, formularioEnviado: true }, etapas);
+    expect(situacoes.map((s) => s.etapa)).toEqual(['formulario', 'acessos', 'captacao']);
+    expect(situacoes.find((s) => s.etapa === 'captacao')?.liberada).toBe(false);
+    const depois = liberacaoEtapas(
+      { ...nada, formularioEnviado: true, acessosAvisados: true },
+      etapas,
+    );
+    expect(depois.find((s) => s.etapa === 'captacao')?.liberada).toBe(true);
+  });
+
+  it('a primeira etapa que ficou já começa liberada', () => {
+    const situacoes = liberacaoEtapas(nada, ['reuniao']);
+    expect(situacoes).toEqual([{ etapa: 'reuniao', liberada: true, feita: false }]);
+  });
+
+  it('com tudo feito, a página abre na última etapa que ficou', () => {
+    const situacoes = liberacaoEtapas({ ...nada, formularioEnviado: true }, ['formulario']);
+    expect(etapaInicial(situacoes)).toBe('formulario');
+  });
+
+  it('a próxima etapa pula as removidas', () => {
+    expect(proximaEtapa('formulario', ['formulario', 'captacao'])).toBe('captacao');
+    expect(proximaEtapa('captacao', ['formulario', 'captacao'])).toBeNull();
+  });
+});

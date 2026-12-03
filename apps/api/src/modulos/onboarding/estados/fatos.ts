@@ -43,5 +43,7 @@ export async function lerFatos(
     reuniao: doTipo('reuniao'),
     captacao: doTipo('captacao'),
     entregueEm,
+    // Sem linha de etapa (não deveria acontecer), valem as quatro.
+    ...(etapas.length > 0 && { etapas: etapas.map((e) => e.tipo) }),
   };
 }

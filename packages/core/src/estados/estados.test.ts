@@ -296,3 +296,36 @@ describe('etapa reunião/captação concluída ao agendar (2026-11-19)', () => {
     expect(statusEtapaAgendada(['cancelado', 'nao_compareceu'])).toBe('pendente');
   });
 });
+
+describe('RN-49 status com etapas removidas no cadastro (decisão 2026-12-02-a-etapas-escolhidas-no-cadastro)', () => {
+  it('sem captação, a produção começa com a reunião realizada', () => {
+    const etapas = ['formulario', 'acessos', 'reuniao'] as const;
+    expect(derivarStatus(fatos({ ...prontoParaAgendar, etapas }))).toBe('aguardando_agendamentos');
+    expect(derivarStatus(fatos({ ...prontoParaAgendar, etapas, reuniao: 'agendado' }))).toBe(
+      'aguardando_reuniao',
+    );
+    expect(derivarStatus(fatos({ ...prontoParaAgendar, etapas, reuniao: 'realizado' }))).toBe(
+      'em_producao',
+    );
+  });
+
+  it('sem reunião, espera só a captação', () => {
+    const etapas = ['formulario', 'acessos', 'captacao'] as const;
+    expect(derivarStatus(fatos({ ...prontoParaAgendar, etapas, captacao: 'agendado' }))).toBe(
+      'aguardando_captacao',
+    );
+  });
+
+  it('sem formulário, não fica preso em em_andamento por ele', () => {
+    const etapas = ['acessos', 'reuniao', 'captacao'] as const;
+    expect(derivarStatus(fatos({ acessosConcluidos: true, etapas }))).toBe(
+      'aguardando_agendamentos',
+    );
+  });
+
+  it('sem reunião nem captação, produção ao concluir as outras etapas', () => {
+    expect(derivarStatus(fatos({ formularioConcluido: true, etapas: ['formulario'] }))).toBe(
+      'em_producao',
+    );
+  });
+});

@@ -206,3 +206,46 @@
   min-height: var(--alvo-toque);
   font-weight: 600;
 }
+
+/* Etapas do onboarding no cadastro: uma por linha, botão com alvo de toque (mobile-first). */
+.etapasEscolha {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  border: 0;
+}
+
+.etapasEscolha legend {
+  padding: 0;
+  font-weight: 600;
+}
+
+.etapasEscolha ul {
+  display: grid;
+  gap: 0.5rem;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.etapasEscolha li {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: var(--alvo-toque);
+  padding: 0.25rem 0.25rem 0.25rem 0.75rem;
+  border: 1px solid var(--borda);
+  border-radius: var(--raio);
+}
+
+.etapasEscolha li button {
+  min-height: var(--alvo-toque);
+  flex-shrink: 0;
+}
+
+.etapaRemovida span {
+  color: var(--suave);
+  text-decoration: line-through;
+}
