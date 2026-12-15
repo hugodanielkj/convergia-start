@@ -44,7 +44,9 @@ async function entrarComoVisitante(app: ReturnType<typeof criarAppTeste>, ip = r
   return { resposta, sessao };
 }
 
-describe('modo visitante', () => {
+// Cada entrada cria uma demonstração com 4 clientes de exemplo pelas rotas reais: no CI, com
+// cobertura, isso passa dos 5 s padrão quando o teste entra várias vezes.
+describe('modo visitante', { timeout: 30_000 }, () => {
   it('cria uma agência de demonstração só do visitante e já entra no painel', async () => {
     const app = criarAppTeste();
     const { resposta, sessao } = await entrarComoVisitante(app);
