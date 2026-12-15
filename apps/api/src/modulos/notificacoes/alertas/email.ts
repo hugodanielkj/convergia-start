@@ -44,6 +44,7 @@ export async function enviarEmailDoAlerta(
           responsavel: { select: { email: true, ativo: true } },
         },
       },
+      agencia: { select: { demonstracaoExpiraEm: true } },
     },
   });
   const admins = await prisma.usuario.findMany({
@@ -51,7 +52,9 @@ export async function enviarEmailDoAlerta(
     select: { email: true, ativo: true },
   });
   const para = destinatariosDoAlerta(alerta.onboarding.responsavel, admins);
-  if (para.length === 0 || !ehTipoAlerta(alerta.tipo)) {
+  // Modo visitante: o aviso fica só no painel da demonstração, sem e-mail.
+  const demonstracao = alerta.agencia.demonstracaoExpiraEm !== null;
+  if (demonstracao || para.length === 0 || !ehTipoAlerta(alerta.tipo)) {
     await prisma.alertaInterno.update({
       where: { id },
       data: { email: 'dispensado', emailProximaEm: null, emailReservadoAte: null },

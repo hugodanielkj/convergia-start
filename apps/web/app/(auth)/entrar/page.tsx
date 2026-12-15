@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { BotaoVisitante } from '../visitante/BotaoVisitante';
 import estilos from './entrar.module.css';
 
 export const metadata: Metadata = { title: 'Entrar · Convergia Start' };
@@ -9,6 +10,8 @@ const MENSAGENS: Record<string, string> = {
     'Esta conta Google não tem acesso ao painel. Confira se entrou com o e-mail cadastrado.',
   falha: 'Não foi possível concluir o login. Tente novamente.',
   indisponivel: 'O login com Google ainda não está configurado neste ambiente.',
+  'visitante-limite':
+    'Muitas demonstrações abertas agora. Tente de novo daqui a pouco ou use a que já abriu.',
 };
 
 export default async function Entrar({
@@ -32,6 +35,8 @@ export default async function Entrar({
       <a href="/api/auth/google" className={estilos.botao}>
         Entrar com Google
       </a>
+      <p className={estilos.ou}>Ainda não tem conta?</p>
+      <BotaoVisitante />
     </main>
   );
 }

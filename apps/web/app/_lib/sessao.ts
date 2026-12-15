@@ -7,6 +7,8 @@ export interface UsuarioSessao {
   nome: string;
   email: string;
   papel: 'admin' | 'membro';
+  /** Modo visitante: demonstração temporária; `expiraEm` é quando ela será apagada. */
+  visitante: { expiraEm: string } | null;
 }
 
 /**

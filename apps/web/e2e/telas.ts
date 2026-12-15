@@ -21,6 +21,7 @@ async function abrirSecoes(page: Page): Promise<void> {
 
 export const TELAS: readonly Tela[] = [
   { nome: 'entrar', caminho: () => '/entrar' },
+  { nome: 'visitante', caminho: () => '/visitante' },
   { nome: 'início', caminho: () => '/' },
   { nome: 'onboardings', caminho: () => '/onboardings' },
   { nome: 'avisos', caminho: () => '/avisos' },

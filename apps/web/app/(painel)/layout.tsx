@@ -3,6 +3,7 @@ import type { ReactNode } from 'react';
 import { cookies } from 'next/headers';
 import { exigirSessao } from '../_lib/sessao';
 import { URL_API } from '../_lib/url-api';
+import { formatarDataHora } from './clientes/formatar';
 import { RastreadorNavegacao } from './_componentes/BotaoVoltar';
 import { MenuPainel } from './MenuPainel';
 import estilos from './painel.module.css';
@@ -46,6 +47,13 @@ export default async function LayoutPainel({ children }: { children: ReactNode }
           </button>
         </form>
       </header>
+      {usuario.visitante && (
+        <p className={estilos.faixaVisitante} role="note">
+          <strong>Modo visitante.</strong> Nenhuma mensagem sai de verdade. Esta demonstração é
+          apagada em {formatarDataHora(usuario.visitante.expiraEm)}.{' '}
+          <Link href="/clientes/novo">Cadastrar um cliente de teste</Link>
+        </p>
+      )}
       <RastreadorNavegacao />
       <main className={estilos.conteudo}>{children}</main>
     </div>

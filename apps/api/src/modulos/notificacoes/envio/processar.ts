@@ -23,6 +23,39 @@ async function reservar(prisma: PrismaClient, id: string, agora: Date): Promise<
 }
 
 /**
+ * Modo visitante: a mensagem de uma agência de demonstração nunca sai, mas o fluxo segue como se
+ * tivesse saído (o painel mostra "enviada"), sem esperar a janela de envio.
+ */
+async function simularEnvio(
+  prisma: PrismaClient,
+  eventos: PublicadorEventos,
+  n: { id: string; agenciaId: string; onboardingId: string; totalTentativas: number },
+  canal: Canal,
+  agora: Date,
+): Promise<'enviada'> {
+  await prisma.notificacao.update({
+    where: { id: n.id },
+    data: {
+      status: 'enviada',
+      canal,
+      idExterno: 'demonstracao',
+      enviadaEm: agora,
+      erro: null,
+      proximaTentativaEm: null,
+      reservadaAte: null,
+      totalTentativas: n.totalTentativas + 1,
+    },
+  });
+  await eventos.publicar({
+    tipo: 'notificacao.enviada',
+    agenciaId: n.agenciaId,
+    ocorridoEm: agora,
+    dados: { notificacaoId: n.id, onboardingId: n.onboardingId, canal },
+  });
+  return 'enviada';
+}
+
+/**
  * Tenta enviar uma mensagem (RN-60 a RN-62): canal padrão da agência, retentativa com espera e,
  * esgotado, o canal alternativo. O contato sai do cadastro na hora de cada tentativa.
  */
@@ -41,6 +74,7 @@ export async function processarNotificacao(
       agencia: {
         select: {
           fusoHorario: true,
+          demonstracaoExpiraEm: true,
           config: {
             select: {
               canalNotificacaoPadrao: true,
@@ -54,6 +88,9 @@ export async function processarNotificacao(
     },
   });
   const config = n.agencia.config;
+  if (n.agencia.demonstracaoExpiraEm !== null) {
+    return simularEnvio(prisma, eventos, n, config?.canalNotificacaoPadrao ?? 'whatsapp', agora);
+  }
   // RN-59: fora do horário permitido, a mensagem espera (vale também para retentativas).
   const permitidoEm =
     n.respeitarJanela && config
