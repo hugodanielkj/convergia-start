@@ -5,9 +5,10 @@ import { MensageriaEmMemoria } from '../../adapters/mensageria/em-memoria.js';
 import { construirApp } from '../../app.js';
 import { criarPrisma } from '../../base/prisma.js';
 import { AGORA_TESTE, URL_BANCO_TESTE, dependenciasDeTeste } from '../../testes/dependencias.js';
-import { resolvedorSessaoCookie } from '../auth/sessoes.js';
+import { hashToken, resolvedorSessaoCookie } from '../auth/sessoes.js';
 import { processarNotificacao } from '../notificacoes/envio/processar.js';
 import { apagarDemonstracoesVencidas, DURACAO_DEMONSTRACAO_HORAS } from './demonstracao.js';
+import { EXEMPLOS } from './exemplos.js';
 
 const prisma = criarPrisma(URL_BANCO_TESTE);
 const criadas: string[] = [];
@@ -80,7 +81,44 @@ describe('modo visitante', () => {
     const { sessao } = await entrarComoVisitante(app);
 
     const lista = await app.inject({ url: '/clientes', cookies: { sessao } });
-    expect(lista.json<{ clientes: unknown[] }>().clientes).toEqual([]);
+    const nomes = lista
+      .json<{ clientes: { nomeEmpresa: string }[] }>()
+      .clientes.map((c) => c.nomeEmpresa);
+    expect(nomes).not.toContain('Cliente Real');
+    expect(nomes.sort()).toEqual(EXEMPLOS.map((e) => e.nomeEmpresa).sort());
+    await app.close();
+  });
+
+  it('já vem com clientes de exemplo, cada um numa fase do onboarding', async () => {
+    const app = criarAppTeste();
+    const { sessao } = await entrarComoVisitante(app);
+    const { agenciaId } = await prisma.sessao.findUniqueOrThrow({
+      where: { id: hashToken(sessao) },
+    });
+
+    const onboardings = await prisma.onboarding.findMany({
+      where: { agenciaId },
+      select: {
+        statusGeral: true,
+        cliente: { select: { nomeEmpresa: true } },
+        etapas: { select: { tipo: true, status: true } },
+        prazo: { select: { id: true } },
+      },
+    });
+    const porEmpresa = new Map(onboardings.map((o) => [o.cliente.nomeEmpresa, o]));
+    const etapa = (empresa: string, tipo: string) =>
+      porEmpresa.get(empresa)?.etapas.find((e) => e.tipo === tipo)?.status;
+
+    expect(onboardings).toHaveLength(EXEMPLOS.length);
+    expect(etapa('Café Aurora', 'formulario')).toBe('pendente');
+    expect(etapa('Studio Bela Forma', 'formulario')).toBe('em_andamento');
+    expect(etapa('Ótica Visão Clara', 'formulario')).toBe('concluida');
+    expect(etapa('Ótica Visão Clara', 'reuniao')).not.toBe('concluida');
+    for (const tipo of ['formulario', 'acessos', 'reuniao', 'captacao']) {
+      expect(etapa('Pet Shop Amigo Fiel', tipo)).toBe('concluida');
+    }
+    // Com a captação marcada, o prazo dos primeiros conteúdos já está calculado (RN-43).
+    expect(porEmpresa.get('Pet Shop Amigo Fiel')?.prazo).not.toBeNull();
     await app.close();
   });
 
@@ -114,7 +152,9 @@ describe('modo visitante', () => {
     const { agenciaId } = await prisma.cliente.findUniqueOrThrow({
       where: { id: criado.cliente.id },
     });
-    const pendente = await prisma.notificacao.findFirstOrThrow({ where: { agenciaId } });
+    const pendente = await prisma.notificacao.findFirstOrThrow({
+      where: { agenciaId, onboarding: { clienteId: criado.cliente.id } },
+    });
     // O worker do próprio app pode pegar a mensagem antes: tanto faz quem processa, o resultado
     // tem de ser o envio simulado.
     await processarNotificacao(prisma, mensageria, app.deps.eventos, pendente.id, AGORA_TESTE);

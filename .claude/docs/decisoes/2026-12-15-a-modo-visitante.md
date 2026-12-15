@@ -10,5 +10,6 @@
   - A pessoa "Visitante" tem e-mail no domínio reservado `.invalid`, e o login com Google ignora pessoas de agências de demonstração (um visitante não consegue cadastrar o e-mail de alguém e atrapalhar o login dessa pessoa).
   - Limpeza a cada 15 min apaga as demonstrações vencidas com tudo dentro, numa transação. Agência real nunca entra no filtro.
   - Os limites (24h, 5/h, 500) ficam como constantes do módulo `visitante`, não em `ConfigAgencia`: são do produto, não de uma agência.
+- **Clientes de exemplo (pedido do PO, mesmo dia):** a demonstração nasce com 4 clientes, um por fase: convite enviado (Café Aurora), formulário pela metade (Studio Bela Forma), formulário enviado e acessos aguardando a agência (Ótica Visão Clara) e reunião e captação marcadas, com prazo calculado (Pet Shop Amigo Fiel). São criados pelas mesmas rotas da agência e do cliente (`modulos/visitante/exemplos.ts`), para status, etapas, prazo e avisos ficarem coerentes. Se um exemplo falhar, o visitante entra assim mesmo.
 - **De passagem:** o botão "Sair" do painel respondia 415 (formulário HTML sem corpo JSON). Corrigido no módulo `auth` aceitando formulário vazio só ali.
 - **Motivo:** reaproveita as telas e regras reais (a demonstração é o produto de verdade) sem risco de spam nem de misturar dados com agências reais.
