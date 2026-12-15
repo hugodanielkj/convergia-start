@@ -8,6 +8,7 @@ import {
   contarDemonstracoesAtivas,
   criarDemonstracao,
 } from './demonstracao.js';
+import { criarExemplos } from './exemplos.js';
 
 /** Quantas demonstrações um mesmo IP abre por hora: evita encher o banco por script. */
 const DEMONSTRACOES_POR_IP_HORA = 5;
@@ -82,6 +83,8 @@ export default function visitante(app: FastifyInstance): Promise<void> {
       entidade: 'Usuario',
       entidadeId: demonstracao.usuario.id,
     });
+    // Painel já com clientes em fases diferentes do onboarding, para o visitante explorar.
+    await criarExemplos(app, token);
     reply.setCookie(COOKIE_SESSAO, token, {
       httpOnly: true,
       sameSite: 'lax',
