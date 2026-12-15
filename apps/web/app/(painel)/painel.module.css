@@ -35,6 +35,22 @@
   color: var(--orange);
 }
 
+/* Aviso do modo visitante, logo abaixo do topo. */
+.faixaVisitante {
+  margin: 0;
+  padding: 0.5rem var(--gutter);
+  border-bottom: 1px solid var(--borda);
+  background: var(--superficie);
+  color: var(--texto);
+  font-size: 0.875rem;
+  overflow-wrap: anywhere;
+}
+
+.faixaVisitante a {
+  color: var(--destaque);
+  font-weight: 600;
+}
+
 .conta {
   display: flex;
   align-items: center;

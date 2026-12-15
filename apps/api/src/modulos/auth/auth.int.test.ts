@@ -96,7 +96,13 @@ describe('S1-2 login com Google (D-21)', () => {
     expect(sessao).toMatchObject({ httpOnly: true, sameSite: 'Lax', path: '/' });
 
     const eu = await app.inject({ url: '/auth/eu', cookies: { sessao: sessao?.value ?? '' } });
-    expect(eu.json()).toEqual({ id: adminId, nome: 'Dona', email: emailAdmin, papel: 'admin' });
+    expect(eu.json()).toEqual({
+      id: adminId,
+      nome: 'Dona',
+      email: emailAdmin,
+      papel: 'admin',
+      visitante: null,
+    });
 
     const auditoria = await prisma.auditoriaLog.findFirst({
       where: { entidadeId: adminId, acao: 'login' },
@@ -195,6 +201,9 @@ describe('S1-2 sessão', () => {
       method: 'POST',
       url: '/auth/sair',
       cookies: { sessao: token },
+      // Como o navegador envia o formulário "Sair" do painel: corpo vazio, tipo de formulário.
+      headers: { 'content-type': 'application/x-www-form-urlencoded' },
+      payload: '',
     });
 
     expect(saida.statusCode).toBe(303);

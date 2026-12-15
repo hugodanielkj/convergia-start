@@ -32,10 +32,14 @@ export interface DepsConvite {
 
 /** Quando a mensagem sai, pela janela de envio da agência (RN-59). */
 async function quandoSai(prisma: PrismaDaAgencia, agora: Date): Promise<Date> {
-  const [config, agencia] = await Promise.all([
-    prisma.configAgencia.findFirstOrThrow(),
-    prisma.agencia.findFirstOrThrow({ select: { fusoHorario: true } }),
-  ]);
+  const config = await prisma.configAgencia.findFirstOrThrow();
+  // `Agencia` não é escopada: busca pela agência da config, nunca a primeira do banco.
+  const agencia = await prisma.agencia.findUniqueOrThrow({
+    where: { id: config.agenciaId },
+    select: { fusoHorario: true, demonstracaoExpiraEm: true },
+  });
+  // Modo visitante: o envio é simulado na hora, sem esperar a janela.
+  if (agencia.demonstracaoExpiraEm !== null) return agora;
   return proximoHorarioPermitido(agora, janelaDaConfig(config, agencia.fusoHorario)) ?? agora;
 }
 

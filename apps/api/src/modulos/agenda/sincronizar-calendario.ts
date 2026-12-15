@@ -59,10 +59,19 @@ export async function sincronizarAgendamento(
     where: { id: agendamentoId },
     include: {
       onboarding: { include: { cliente: { select: { nomeEmpresa: true, email: true } } } },
+      agencia: { select: { demonstracaoExpiraEm: true } },
     },
   });
   // Apagado entre a reserva e a leitura (ex.: exclusão de dados do cliente, RN-73): nada a enviar.
   if (!agendamento) return 'ignorado';
+  // Modo visitante: nenhum convite de calendário sai de uma agência de demonstração.
+  if (agendamento.agencia.demonstracaoExpiraEm !== null) {
+    await prisma.agendamento.updateMany({
+      where: { id: agendamentoId },
+      data: { calendarioSituacao: 'sincronizado', calendarioProximaTentativaEm: null },
+    });
+    return 'sincronizado';
+  }
   const ativo = (ATIVOS as readonly string[]).includes(agendamento.status);
   const evento: EventoCalendario = {
     titulo: `${agendamento.tipo === 'reuniao' ? 'Reunião' : 'Captação'} de onboarding: ${agendamento.onboarding.cliente.nomeEmpresa}`,

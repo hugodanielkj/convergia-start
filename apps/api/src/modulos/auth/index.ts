@@ -91,7 +91,12 @@ export default async function moduloAuth(app: FastifyInstance): Promise<void> {
 
     const usuarios = identidade.emailVerificado
       ? await app.deps.prisma.usuario.findMany({
-          where: { email: identidade.email.trim().toLowerCase(), ativo: true },
+          // Pessoas de agências de demonstração (modo visitante) nunca entram pelo Google.
+          where: {
+            email: identidade.email.trim().toLowerCase(),
+            ativo: true,
+            agencia: { demonstracaoExpiraEm: null },
+          },
         })
       : [];
     const usuario = usuarios.length === 1 ? usuarios[0] : undefined;
@@ -117,6 +122,11 @@ export default async function moduloAuth(app: FastifyInstance): Promise<void> {
     return reply.redirect(`${auth.urlApp}/`, 303);
   });
 
+  // "Sair" é um formulário HTML sem campos: o corpo vem vazio e é ignorado. Vale só neste módulo.
+  app.addContentTypeParser('application/x-www-form-urlencoded', (_request, _corpo, feito) => {
+    feito(null, {});
+  });
+
   app.post('/auth/sair', async (request, reply) => {
     const token = request.cookies[COOKIE_SESSAO];
     if (token) {
@@ -137,8 +147,16 @@ export default async function moduloAuth(app: FastifyInstance): Promise<void> {
     return reply.redirect(`${auth.urlApp}/entrar`, 303);
   });
 
-  app.get('/auth/eu', { preHandler: exigirUsuario }, (request) => {
-    const { id, nome, email, papel } = usuarioDaRequisicao(request);
-    return { id, nome, email, papel };
+  app.get('/auth/eu', { preHandler: exigirUsuario }, async (request) => {
+    const { id, nome, email, papel, agenciaId } = usuarioDaRequisicao(request);
+    const agencia = await app.deps.prisma.agencia.findUnique({
+      where: { id: agenciaId },
+      select: { demonstracaoExpiraEm: true },
+    });
+    // Modo visitante: a web mostra o aviso de demonstração e quando ela será apagada.
+    const visitante = agencia?.demonstracaoExpiraEm
+      ? { expiraEm: agencia.demonstracaoExpiraEm.toISOString() }
+      : null;
+    return { id, nome, email, papel, visitante };
   });
 }

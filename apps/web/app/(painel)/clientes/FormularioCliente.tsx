@@ -18,9 +18,11 @@ interface Props {
   readonly secaoPerguntas?: ReactNode;
   /** Personalização dos acessos (S6-3): some se a etapa acessos for removida. */
   readonly secaoAcessos?: ReactNode;
+  /** Modo visitante: o link pode ser aberto aqui mesmo para ver a experiência do cliente. */
+  readonly visitante?: boolean;
 }
 
-export function FormularioCliente({ children, secaoPerguntas, secaoAcessos }: Props) {
+export function FormularioCliente({ children, secaoPerguntas, secaoAcessos, visitante }: Props) {
   const [estado, enviar, pendente] = useActionState(cadastrarClienteAction, INICIAL);
   const [etapas, setEtapas] = useState<TipoEtapa[]>([...ETAPAS_ONBOARDING]);
 
@@ -35,6 +37,22 @@ export function FormularioCliente({ children, secaoPerguntas, secaoAcessos }: Pr
           </p>
         )}
         <LinkParaCopiar caminho={estado.link.caminho} expiraEm={estado.link.expiraEm} />
+        {visitante && (
+          <>
+            <p className={estilos.ajuda}>
+              Na demonstração nenhuma mensagem sai de verdade. Abra o link para ver o onboarding
+              como o seu cliente vai ver.
+            </p>
+            <a
+              href={estado.link.caminho}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={estilos.botao}
+            >
+              Abrir o link do cliente
+            </a>
+          </>
+        )}
         <p className={estilos.aviso}>
           Depois, o link fica em “Copiar link”, no detalhe do onboarding.
         </p>

@@ -33,6 +33,8 @@ model Agencia {
   logoUrl     String?
   corPrimaria String?
   criadoEm    DateTime @default(now())
+  /// Modo visitante: agência de demonstração, apagada inteira depois desta data. null = agência real.
+  demonstracaoExpiraEm DateTime?
 
   // Relações reversas (ordem alfabética)
   acessos             AcessoPlataforma[]
@@ -62,6 +64,7 @@ model Agencia {
   usuarios            Usuario[]
   versoesFormulario   VersaoFormulario[]
 
+  @@index([demonstracaoExpiraEm])
   @@map("agencias")
 }
 

@@ -34,6 +34,7 @@ export default async function PaginaNovoCliente() {
       <FormularioCliente
         secaoPerguntas={perguntas && <SecaoPerguntasCadastro padrao={perguntas.campos} />}
         secaoAcessos={acessos && <SecaoAcessosCadastro padrao={acessos} />}
+        visitante={usuario.visitante !== null}
       >
         {equipe && equipe.responsaveis.length > 1 && (
           <SeletorResponsavel responsaveis={equipe.responsaveis} euId={usuario.id} />
